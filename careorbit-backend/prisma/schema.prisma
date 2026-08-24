@@ -1,0 +1,106 @@
+// CareOrbit backend — Prisma schema
+// Dev default is SQLite (zero setup). Swap the datasource to postgresql
+// for production (e.g. Vercel Postgres / Neon) — the models don't change.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  initials     String
+  createdAt    DateTime @default(now())
+
+  appointments   Appointment[]
+  medications    Medication[]
+  carePlanSteps  CarePlanStep[]
+  visitSummaries VisitSummary[]
+}
+
+model Appointment {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String
+  providerName      String
+  providerSpecialty String?
+  date              DateTime
+  startTime         String // "10:30 AM"
+  endTime           String // "11:15 AM"
+  type              String   @default("video") // "video" | "in_person"
+  location          String?
+  status            String   @default("confirmed") // confirmed | pending | cancelled | completed
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId, date])
+}
+
+model Medication {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  dose      String
+  schedule  String // "morning" | "afternoon" | "evening" | "custom"
+  timeLabel String? // e.g. "With lunch"
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  logs MedicationLog[]
+
+  @@index([userId])
+}
+
+model MedicationLog {
+  id           String     @id @default(cuid())
+  medicationId String
+  medication   Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  date         DateTime // calendar day this log belongs to (time zeroed)
+  taken        Boolean    @default(false)
+  takenAt      DateTime?
+
+  @@unique([medicationId, date])
+}
+
+model CarePlanStep {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  status    String    @default("pending") // completed | up_next | pending
+  date      DateTime?
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, order])
+}
+
+model Provider {
+  id        String  @id @default(cuid())
+  name      String
+  specialty String
+  rating    Float   @default(0)
+  location  String?
+  bio       String?
+}
+
+model VisitSummary {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointmentId String?
+  summary       String
+  flaggedItem   String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
